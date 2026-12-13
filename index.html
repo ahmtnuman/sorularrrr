@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelime Düellosu</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<meta name="description" content="İki kişilik B2 İngilizce kelime oyunu. Aynı cihazda sırayla ya da uzaktan online düello.">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2433;--mut:#6b7385;--line:#e3dfd6;--p1:#0f8f7e;--p1s:#d9f1ec;--p2:#d9562f;--p2s:#fbe3da;--ok:#1f9d55;--bad:#d64545;--acc:#1f3a5f}
+@media (prefers-color-scheme:dark){:root{--bg:#14171f;--card:#1e232e;--ink:#eef0f5;--mut:#98a0b3;--line:#2e3545;--p1:#3cc5b0;--p1s:#173a36;--p2:#ff8a63;--p2s:#472a20;--ok:#4cc77f;--bad:#ff6b6b;--acc:#8fb3e8}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:26px;margin:6px 0 2px;color:var(--acc)}
+.sub{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input[type=text]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{flex:1;min-width:90px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;text-align:center}
+.chip.on{border-color:var(--acc);background:var(--acc);color:var(--card)}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:12px;background:var(--acc);color:var(--card);font:600 16px system-ui;cursor:pointer;margin-top:12px}
+.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.score{display:flex;gap:10px}
+.pl{flex:1;border:2px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--card)}
+.pl.a1{border-color:var(--p1);background:var(--p1s)}
+.pl.a2{border-color:var(--p2);background:var(--p2s)}
+.pl b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl span{font-size:26px;font-weight:700}
+.pl small{color:var(--mut);margin-left:6px}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:100%;background:var(--acc);transition:width .2s linear}
+.q{font-size:24px;font-weight:700;margin:6px 0 4px}
+.q small{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
+.hint{color:var(--mut);font-size:13px;margin-bottom:8px}
+.opt{display:block;width:100%;text-align:left;padding:13px 14px;margin:8px 0;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--acc)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,var(--card))}
+.fb{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
+.big{font-size:22px;font-weight:700;text-align:center;margin:6px 0}
+.miss{font-size:14px;border-top:1px solid var(--line);padding:6px 0}
+.miss b{color:var(--acc)}
+.code{font:700 34px ui-monospace,monospace;letter-spacing:6px;text-align:center;color:var(--acc)}
+.hide{display:none}
+.note{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Kelime Düellosu</h1>
+<p class="sub">İki kişilik B2 kelime oyunu · Erasmus listesinden</p>
+
+<section id="menu">
+<div class="card">
+<label for="n1">1. oyuncu</label><input type="text" id="n1" value="Oyuncu 1" maxlength="14">
+<label for="n2">2. oyuncu (aynı cihaz modunda)</label><input type="text" id="n2" value="Oyuncu 2" maxlength="14">
+<label>Mod</label>
+<div class="row" id="modes">
+<button class="chip on" data-m="local">Aynı cihazda sırayla</button>
+<button class="chip" data-m="online">Online düello</button>
+</div>
+<label>Kişi başı soru (türler eşit dağılır)</label>
+<div class="row" id="rounds">
+<button class="chip" data-r="9">9</button><button class="chip on" data-r="15">15</button><button class="chip" data-r="21">21</button><button class="chip" data-r="30">30</button>
+</div>
+<label>Soru türleri</label>
+<div class="row" id="kinds">
+<button class="chip on" data-k="a">İngilizce → Türkçe</button>
+<button class="chip on" data-k="b">Türkçe → İngilizce</button>
+<button class="chip on" data-k="c">Boşluk doldur</button>
+</div>
+<label class="note" style="margin-top:12px">Sadece sınavda geçen (★) kelimeler</label>
+<div class="row" id="starrow"><button class="chip" id="star">Kapalı</button></div>
+<button class="btn" id="go">Oyunu başlat</button>
+</div>
+<div class="card hide" id="onl">
+<div class="row">
+<button class="chip" id="mk">Oda kur</button>
+<button class="chip" id="jn">Odaya katıl</button>
+</div>
+<div id="jnbox" class="hide"><label for="jc">Oda kodu</label><input type="text" id="jc" maxlength="4" placeholder="ABCD"><button class="btn" id="jgo">Katıl</button></div>
+<p class="note">Online modda iki kişi de bu sayfayı aynı anda açık tutmalı. Sorular sırayla gelir: bir soruyu siz, bir soruyu rakibiniz cevaplar, ikiniz de her soruyu görürsünüz. Hesap gerekmez: iki tarayıcı doğrudan birbirine bağlanır.</p>
+</div>
+</section>
+
+<section id="game" class="hide">
+<div class="score" id="sb"></div>
+<div class="bar"><i id="tb"></i></div>
+<div class="card">
+<div class="hint" id="turn"></div>
+<div class="q" id="qp"></div>
+<div class="hint" id="qs"></div>
+<div id="opts"></div>
+<div class="fb hide" id="fb"></div>
+<button class="btn hide" id="next">Devam</button>
+</div>
+</section>
+
+<section id="lobby" class="hide">
+<div class="card"><div class="big" id="lt">Oda hazır</div><div class="code" id="lc"></div><p class="note" id="lm" style="text-align:center"></p>
+<button class="btn alt" id="lback">Menüye dön</button></div>
+</section>
+
+<section id="end" class="hide">
+<div class="card"><div class="big" id="et"></div><div class="score" id="esb"></div>
+<div id="miss"></div>
+<button class="btn" id="again">Tekrar oyna</button></div>
+</section>
+</main>
+
+<script>
+const W=[{"en": "tentative", "pos": "adj", "tr": "geçici, kesinleşmemiş", "ex": "The schedule is still tentative.", "b": "The schedule is still _____.", "s": 1, "g": "s1"}, {"en": "definitive", "pos": "adj", "tr": "kesin, nihai", "ex": "a definitive answer / agenda", "b": null, "s": 1, "g": "s1"}, {"en": "preliminary", "pos": "adj", "tr": "ön, başlangıç niteliğindeki", "ex": "preliminary results / findings", "b": null, "s": 1, "g": "s1"}, {"en": "intermittent", "pos": "adj", "tr": "aralıklı, kesintili", "ex": "intermittent rain / signal", "b": null, "s": 1, "g": "s1"}, {"en": "resilient", "pos": "adj", "tr": "dirençli, çabuk toparlanan", "ex": "a resilient economy", "b": null, "s": 1, "g": "s1"}, {"en": "vigorous", "pos": "adj", "tr": "güçlü, enerjik", "ex": "vigorous exercise / debate", "b": null, "s": 1, "g": "s1"}, {"en": "revitalize", "pos": "v", "tr": "yeniden canlandırmak", "ex": "Tourism revitalized the town.", "b": "Tourism _____ the town.", "s": 1, "g": "s1"}, {"en": "undermine", "pos": "v", "tr": "zayıflatmak, baltalamak", "ex": "Constant noise undermines concentration.", "b": "Constant noise _____ concentration.", "s": 1, "g": "s1"}, {"en": "complicate", "pos": "v", "tr": "karmaşıklaştırmak", "ex": "New rules complicate the process.", "b": "New rules _____ the process.", "s": 1, "g": "s1"}, {"en": "exemplify", "pos": "v", "tr": "tipik örneği olmak, örneklemek", "ex": "This case exemplifies the problem.", "b": "This case _____ the problem.", "s": 1, "g": "s1"}, {"en": "efficacy", "pos": "n", "tr": "etkinlik (ilaç, yöntem)", "ex": "the efficacy of a vaccine", "b": null, "s": 1, "g": "s1"}, {"en": "transparency", "pos": "n", "tr": "şeffaflık", "ex": "transparency in government", "b": null, "s": 1, "g": "s1"}, {"en": "dramatically", "pos": "adv", "tr": "çarpıcı biçimde, çok", "ex": "Prices rose dramatically.", "b": null, "s": 1, "g": "s1"}, {"en": "deliberately", "pos": "adv", "tr": "kasıtlı olarak", "ex": "He deliberately ignored the rule.", "b": "He _____ ignored the rule.", "s": 1, "g": "s1"}, {"en": "rigorously", "pos": "adv", "tr": "titizlikle, sıkı bir şekilde", "ex": "rigorously tested / enforced", "b": null, "s": 1, "g": "s1"}, {"en": "hesitantly", "pos": "adv", "tr": "tereddütle", "ex": "She answered hesitantly.", "b": null, "s": 1, "g": "s1"}, {"en": "proficient", "pos": "adj", "tr": "yetkin, usta", "ex": "proficient in English / at coding", "b": null, "s": 1, "g": "s1"}, {"en": "fragile", "pos": "adj", "tr": "kırılgan, narin", "ex": "a fragile ecosystem", "b": null, "s": 1, "g": "s1"}, {"en": "dense", "pos": "adj", "tr": "yoğun, sık", "ex": "dense population / fog", "b": null, "s": 1, "g": "s1"}, {"en": "concise", "pos": "adj", "tr": "kısa ve öz", "ex": "a concise summary", "b": null, "s": 1, "g": "s1"}, {"en": "arid", "pos": "adj", "tr": "kurak", "ex": "arid regions", "b": null, "s": 1, "g": "s1"}, {"en": "prosperity", "pos": "n", "tr": "refah, bolluk", "ex": "peace and prosperity", "b": null, "s": 1, "g": "s1"}, {"en": "considerably", "pos": "adv", "tr": "hatırı sayılır ölçüde", "ex": "considerably higher / lower", "b": null, "s": 1, "g": "s1"}, {"en": "unprecedented", "pos": "adj", "tr": "eşi benzeri görülmemiş", "ex": "an unprecedented opportunity", "b": null, "s": 1, "g": "s1"}, {"en": "turning point", "pos": "n", "tr": "dönüm noktası", "ex": "a turning point in history", "b": null, "s": 1, "g": "s1"}, {"en": "computer literate", "pos": "adj", "tr": "bilgisayar okuryazarı", "ex": "literate = okuma yazma bilen", "b": null, "s": 1, "g": "s1"}, {"en": "conducive to", "pos": "adj", "tr": "elverişli, uygun", "ex": "conducive to learning", "b": null, "s": 1, "g": "s1"}, {"en": "sustenance", "pos": "n", "tr": "geçim, beslenme", "ex": "food and sustenance", "b": null, "s": 1, "g": "s1"}, {"en": "coalesce", "pos": "v", "tr": "birleşmek, kaynaşmak", "ex": "Small groups coalesced into one.", "b": "Small groups _____ into one.", "s": 1, "g": "s1"}, {"en": "insatiable", "pos": "adj", "tr": "doymak bilmez", "ex": "insatiable curiosity", "b": null, "s": 1, "g": "s1"}, {"en": "jeopardize", "pos": "v", "tr": "tehlikeye atmak", "ex": "Delays jeopardize the project.", "b": "Delays _____ the project.", "s": 1, "g": "s1"}, {"en": "neglect", "pos": "v/n", "tr": "ihmal etmek / ihmal", "ex": "neglect environmental duties", "b": null, "s": 1, "g": "s1"}, {"en": "accumulation", "pos": "n", "tr": "birikim", "ex": "accumulation of wealth", "b": null, "s": 1, "g": "s1"}, {"en": "substantial", "pos": "adj", "tr": "hatırı sayılır, önemli", "ex": "a substantial increase", "b": null, "s": 0, "g": "s2"}, {"en": "significant", "pos": "adj", "tr": "önemli, anlamlı", "ex": "significant progress", "b": null, "s": 0, "g": "s2"}, {"en": "crucial / vital", "pos": "adj", "tr": "çok önemli, hayati", "ex": "play a crucial role in…", "b": null, "s": 0, "g": "s2"}, {"en": "adequate", "pos": "adj", "tr": "yeterli", "ex": "adequate funding", "b": null, "s": 0, "g": "s2"}, {"en": "inevitable", "pos": "adj", "tr": "kaçınılmaz", "ex": "Change is inevitable.", "b": null, "s": 0, "g": "s2"}, {"en": "apparent", "pos": "adj", "tr": "belli, açık", "ex": "It became apparent that…", "b": null, "s": 0, "g": "s2"}, {"en": "reluctant", "pos": "adj", "tr": "isteksiz", "ex": "reluctant to accept / to change", "b": null, "s": 0, "g": "s2"}, {"en": "vulnerable", "pos": "adj", "tr": "savunmasız, hassas", "ex": "vulnerable to attacks / climate change", "b": null, "s": 0, "g": "s2"}, {"en": "contemporary", "pos": "adj", "tr": "çağdaş, güncel", "ex": "contemporary art", "b": null, "s": 0, "g": "s2"}, {"en": "diverse", "pos": "adj", "tr": "çeşitli, farklı", "ex": "a diverse range of options", "b": null, "s": 0, "g": "s2"}, {"en": "widespread", "pos": "adj", "tr": "yaygın", "ex": "widespread use of smartphones", "b": null, "s": 0, "g": "s2"}, {"en": "controversial", "pos": "adj", "tr": "tartışmalı", "ex": "a controversial decision", "b": null, "s": 0, "g": "s2"}, {"en": "beneficial", "pos": "adj", "tr": "yararlı", "ex": "beneficial for health", "b": null, "s": 0, "g": "s2"}, {"en": "ambiguous", "pos": "adj", "tr": "belirsiz, çift anlamlı", "ex": "an ambiguous statement", "b": null, "s": 0, "g": "s2"}, {"en": "consistent", "pos": "adj", "tr": "tutarlı, istikrarlı", "ex": "consistent results", "b": null, "s": 0, "g": "s2"}, {"en": "accurate", "pos": "adj", "tr": "doğru, isabetli", "ex": "accurate data", "b": null, "s": 0, "g": "s2"}, {"en": "versatile", "pos": "adj", "tr": "çok yönlü", "ex": "a versatile material", "b": null, "s": 0, "g": "s2"}, {"en": "enhance", "pos": "v", "tr": "artırmak, geliştirmek", "ex": "enhance performance / security", "b": null, "s": 0, "g": "s2"}, {"en": "overcome", "pos": "v", "tr": "üstesinden gelmek", "ex": "overcome obstacles", "b": null, "s": 0, "g": "s2"}, {"en": "assess / evaluate", "pos": "v", "tr": "değerlendirmek", "ex": "assess the risk", "b": null, "s": 0, "g": "s2"}, {"en": "ensure", "pos": "v", "tr": "sağlamak, garanti etmek", "ex": "ensure safety", "b": null, "s": 0, "g": "s2"}, {"en": "hinder", "pos": "v", "tr": "engellemek, geciktirmek", "ex": "Fear hinders progress.", "b": null, "s": 0, "g": "s2"}, {"en": "foster", "pos": "v", "tr": "teşvik etmek, geliştirmek", "ex": "foster creativity", "b": null, "s": 0, "g": "s2"}, {"en": "trigger", "pos": "v", "tr": "tetiklemek, başlatmak", "ex": "trigger an allergic reaction", "b": null, "s": 0, "g": "s2"}, {"en": "diminish", "pos": "v", "tr": "azalmak, azaltmak", "ex": "diminishing returns", "b": null, "s": 0, "g": "s2"}, {"en": "flourish", "pos": "v", "tr": "gelişmek, serpilmek", "ex": "Businesses flourish here.", "b": null, "s": 0, "g": "s2"}, {"en": "reinforce", "pos": "v", "tr": "pekiştirmek, güçlendirmek", "ex": "reinforce the message", "b": null, "s": 0, "g": "s2"}, {"en": "obtain", "pos": "v", "tr": "elde etmek", "ex": "obtain permission / a degree", "b": null, "s": 0, "g": "s2"}, {"en": "allocate", "pos": "v", "tr": "tahsis etmek, ayırmak", "ex": "allocate resources", "b": null, "s": 0, "g": "s2"}, {"en": "emphasize / highlight", "pos": "v", "tr": "vurgulamak", "ex": "highlight the importance of…", "b": null, "s": 0, "g": "s2"}, {"en": "reveal", "pos": "v", "tr": "ortaya çıkarmak", "ex": "The study revealed that…", "b": null, "s": 0, "g": "s2"}, {"en": "predict / forecast", "pos": "v", "tr": "tahmin etmek", "ex": "predict future trends", "b": null, "s": 0, "g": "s2"}, {"en": "estimate", "pos": "v/n", "tr": "tahmin etmek / tahmin", "ex": "an estimated 5 million people", "b": null, "s": 0, "g": "s2"}, {"en": "lack", "pos": "n/v", "tr": "eksiklik / yoksun olmak", "ex": "a lack of evidence", "b": null, "s": 0, "g": "s2"}, {"en": "shortage", "pos": "n", "tr": "kıtlık, yetersizlik", "ex": "water shortage", "b": null, "s": 0, "g": "s2"}, {"en": "surplus", "pos": "n", "tr": "fazlalık", "ex": "a food surplus", "b": null, "s": 0, "g": "s2"}, {"en": "outcome", "pos": "n", "tr": "sonuç", "ex": "the final outcome", "b": null, "s": 0, "g": "s2"}, {"en": "consequence", "pos": "n", "tr": "sonuç, akıbet", "ex": "serious consequences", "b": null, "s": 0, "g": "s2"}, {"en": "approach", "pos": "n/v", "tr": "yaklaşım / yaklaşmak", "ex": "a new approach to teaching", "b": null, "s": 0, "g": "s2"}, {"en": "aspect", "pos": "n", "tr": "yön, boyut", "ex": "every aspect of life", "b": null, "s": 0, "g": "s2"}, {"en": "trend", "pos": "n", "tr": "eğilim", "ex": "a growing trend", "b": null, "s": 0, "g": "s2"}, {"en": "feature", "pos": "n", "tr": "özellik", "ex": "key features of the design", "b": null, "s": 0, "g": "s2"}, {"en": "rely / depend on", "pos": "", "tr": "güvenmek, -e bağlı olmak", "ex": "Success relies on hard work.", "b": null, "s": 1, "g": "s3"}, {"en": "account for", "pos": "", "tr": "açıklamak; oranında olmak", "ex": "Students account for 30% of users.", "b": "Students _____ 30% of users.", "s": 1, "g": "s3"}, {"en": "bring about", "pos": "", "tr": "neden olmak, yol açmak", "ex": "bring about change", "b": null, "s": 1, "g": "s3"}, {"en": "cope with", "pos": "", "tr": "başa çıkmak", "ex": "cope with stress", "b": null, "s": 1, "g": "s3"}, {"en": "result in / result from", "pos": "", "tr": "-e yol açmak / -den kaynaklanmak", "ex": "Smoking results in illness. Illness results from smoking.", "b": null, "s": 1, "g": "s3"}, {"en": "lead to", "pos": "", "tr": "-e yol açmak", "ex": "Stress can lead to sleep problems.", "b": "Stress can _____ sleep problems.", "s": 0, "g": "s3"}, {"en": "contribute to", "pos": "", "tr": "katkıda bulunmak; -e neden olmak", "ex": "contribute to global warming", "b": null, "s": 0, "g": "s3"}, {"en": "be driven by", "pos": "", "tr": "-in etkisiyle ilerlemek", "ex": "driven by curiosity and competition", "b": null, "s": 1, "g": "s3"}, {"en": "benefit from", "pos": "", "tr": "-den yararlanmak", "ex": "benefit from low inflation", "b": null, "s": 1, "g": "s3"}, {"en": "suffer from", "pos": "", "tr": "-den muzdarip olmak", "ex": "suffer from anxiety", "b": null, "s": 0, "g": "s3"}, {"en": "consist of", "pos": "", "tr": "-den oluşmak", "ex": "The course consists of 5 modules.", "b": null, "s": 0, "g": "s3"}, {"en": "focus on", "pos": "", "tr": "odaklanmak", "ex": "focus on the main idea", "b": null, "s": 0, "g": "s3"}, {"en": "participate in / take part in", "pos": "", "tr": "katılmak", "ex": "participate in a project", "b": null, "s": 0, "g": "s3"}, {"en": "succeed in V-ing", "pos": "", "tr": "-mekte başarılı olmak", "ex": "succeed in solving the problem", "b": null, "s": 0, "g": "s3"}, {"en": "be capable of V-ing", "pos": "", "tr": "-ebilme yeteneğinde olmak", "ex": "capable of learning quickly", "b": null, "s": 0, "g": "s3"}, {"en": "be committed to", "pos": "", "tr": "-e bağlı olmak, kendini adamak", "ex": "committed to sustainability", "b": null, "s": 0, "g": "s3"}, {"en": "be aware of", "pos": "", "tr": "farkında olmak", "ex": "aware of the risks", "b": null, "s": 0, "g": "s3"}, {"en": "be responsible for", "pos": "", "tr": "-den sorumlu olmak", "ex": "responsible for safety", "b": null, "s": 0, "g": "s3"}, {"en": "look into / carry out", "pos": "", "tr": "araştırmak / yürütmek", "ex": "carry out an experiment", "b": null, "s": 0, "g": "s3"}, {"en": "point out / come up with", "pos": "", "tr": "belirtmek / (fikir) bulmak", "ex": "come up with a solution", "b": null, "s": 0, "g": "s3"}, {"en": "take over / take up", "pos": "", "tr": "devralmak / (hobi, iş) edinmek", "ex": "Robots took over many jobs.", "b": null, "s": 0, "g": "s3"}, {"en": "turn out / end up", "pos": "", "tr": "(sonunda) ortaya çıkmak / sonlanmak", "ex": "It turned out to be wrong.", "b": null, "s": 0, "g": "s3"}, {"en": "deal with / set up", "pos": "", "tr": "ilgilenmek / kurmak", "ex": "set up a new company", "b": null, "s": 0, "g": "s3"}, {"en": "give up / put off", "pos": "", "tr": "vazgeçmek / ertelemek", "ex": "put off the meeting", "b": null, "s": 0, "g": "s3"}, {"en": "literate / proficient", "pos": "", "tr": "okuryazar / yetkin", "ex": "proficient in English", "b": null, "s": 0, "g": "s6"}, {"en": "device / gadget", "pos": "", "tr": "cihaz", "ex": "smart device", "b": null, "s": 0, "g": "s6"}, {"en": "automation", "pos": "n", "tr": "otomasyon", "ex": "industrial automation", "b": null, "s": 0, "g": "s6"}, {"en": "autonomous", "pos": "adj", "tr": "otonom, kendi başına çalışan", "ex": "autonomous vehicles", "b": null, "s": 0, "g": "s6"}, {"en": "surveillance", "pos": "n", "tr": "gözetim", "ex": "video surveillance", "b": null, "s": 0, "g": "s6"}, {"en": "privacy / data breach", "pos": "", "tr": "gizlilik / veri ihlali", "ex": "a data breach exposed users", "b": null, "s": 0, "g": "s6"}, {"en": "vulnerable to hacking", "pos": "", "tr": "saldırıya açık", "ex": "Cars can be vulnerable to hacking.", "b": "Cars can be _____.", "s": 1, "g": "s6"}, {"en": "malfunction", "pos": "n/v", "tr": "arıza, bozulmak", "ex": "a sensor malfunction", "b": null, "s": 0, "g": "s6"}, {"en": "liability", "pos": "n", "tr": "(hukuki) sorumluluk", "ex": "Who bears liability in a crash?", "b": null, "s": 0, "g": "s6"}, {"en": "ethical concern / dilemma", "pos": "", "tr": "etik kaygı / ikilem", "ex": "ethical dilemmas of AI", "b": null, "s": 1, "g": "s6"}, {"en": "prototype", "pos": "n", "tr": "prototip", "ex": "build a prototype", "b": null, "s": 0, "g": "s6"}, {"en": "manufacture / fabricate", "pos": "v", "tr": "üretmek, imal etmek", "ex": "manufacture parts", "b": null, "s": 0, "g": "s6"}, {"en": "layer by layer", "pos": "", "tr": "katman katman", "ex": "3D printing builds layer by layer", "b": null, "s": 1, "g": "s6"}, {"en": "customization", "pos": "n", "tr": "kişiselleştirme", "ex": "mass customization", "b": null, "s": 1, "g": "s6"}, {"en": "precision / flexibility", "pos": "", "tr": "hassasiyet / esneklik", "ex": "enhanced flexibility and accuracy", "b": null, "s": 1, "g": "s6"}, {"en": "waste", "pos": "n/v", "tr": "atık / israf etmek", "ex": "reduce material waste", "b": null, "s": 0, "g": "s6"}, {"en": "convenience", "pos": "n", "tr": "kolaylık, rahatlık", "ex": "the convenience of smart homes", "b": null, "s": 1, "g": "s6"}, {"en": "install / upgrade / update", "pos": "", "tr": "kurmak / yükseltmek / güncellemek", "ex": "upgrade the software", "b": null, "s": 0, "g": "s6"}, {"en": "wireless / sensor / network", "pos": "", "tr": "kablosuz / sensör / ağ", "ex": "a wireless sensor network", "b": null, "s": 0, "g": "s6"}, {"en": "energy-efficient", "pos": "adj", "tr": "enerji tasarruflu", "ex": "energy-efficient appliances", "b": null, "s": 1, "g": "s6"}, {"en": "sustainable / renewable", "pos": "", "tr": "sürdürülebilir / yenilenebilir", "ex": "renewable energy sources", "b": null, "s": 1, "g": "s7"}, {"en": "emission", "pos": "s) (n", "tr": "emisyon, salım", "ex": "reduce carbon emissions", "b": null, "s": 0, "g": "s7"}, {"en": "drought / flood / landslide", "pos": "", "tr": "kuraklık / sel / heyelan", "ex": "protect against floods and landslides", "b": null, "s": 1, "g": "s7"}, {"en": "wildfire", "pos": "n", "tr": "orman yangını", "ex": "wildfires intensify", "b": null, "s": 1, "g": "s7"}, {"en": "endangered species", "pos": "", "tr": "nesli tükenmekte olan türler", "ex": "protect endangered species", "b": null, "s": 1, "g": "s7"}, {"en": "ecosystem / habitat", "pos": "", "tr": "ekosistem / yaşam alanı", "ex": "a fragile ecosystem", "b": null, "s": 1, "g": "s7"}, {"en": "contamination / pollution", "pos": "", "tr": "kirlenme / kirlilik", "ex": "air pollution; water contamination", "b": null, "s": 1, "g": "s7"}, {"en": "megacity / urbanization", "pos": "", "tr": "mega kent / kentleşme", "ex": "rapid urbanization", "b": null, "s": 1, "g": "s7"}, {"en": "infrastructure", "pos": "n", "tr": "altyapı", "ex": "transport infrastructure", "b": null, "s": 0, "g": "s7"}, {"en": "drainage / runoff", "pos": "", "tr": "drenaj / yüzey akışı", "ex": "rainwater runoff", "b": null, "s": 0, "g": "s7"}, {"en": "absorb / retain / store", "pos": "", "tr": "emmek / tutmak / depolamak", "ex": "The soil absorbs rainwater.", "b": "The soil _____ rainwater.", "s": 1, "g": "s7"}, {"en": "climate change / global warming", "pos": "", "tr": "iklim değişikliği / küresel ısınma", "ex": "effects of global warming", "b": null, "s": 1, "g": "s7"}, {"en": "deforestation", "pos": "n", "tr": "ormansızlaşma", "ex": "deforestation destroys habitats", "b": null, "s": 0, "g": "s7"}, {"en": "resource / raw material", "pos": "", "tr": "kaynak / hammadde", "ex": "natural resources", "b": null, "s": 1, "g": "s7"}, {"en": "orbital debris", "pos": "", "tr": "yörünge çöpü", "ex": "space debris threatens satellites", "b": null, "s": 1, "g": "s7"}, {"en": "coast / shore / landscape", "pos": "", "tr": "kıyı / sahil / manzara", "ex": "a changed landscape", "b": null, "s": 1, "g": "s7"}, {"en": "erupt / eruption", "pos": "", "tr": "patlamak (yanardağ) / patlama", "ex": "a volcanic eruption", "b": null, "s": 1, "g": "s7"}, {"en": "anxiety / stress", "pos": "", "tr": "kaygı / stres", "ex": "anxiety disorders", "b": null, "s": 1, "g": "s8"}, {"en": "well-being", "pos": "n", "tr": "iyi oluş, esenlik", "ex": "mental well-being", "b": null, "s": 1, "g": "s8"}, {"en": "coping strategy", "pos": "", "tr": "başa çıkma stratejisi", "ex": "a common coping strategy", "b": null, "s": 1, "g": "s8"}, {"en": "mindfulness", "pos": "n", "tr": "farkındalık (mindfulness)", "ex": "mindfulness reduces stress", "b": null, "s": 1, "g": "s8"}, {"en": "emotional intelligence", "pos": "EI", "tr": "duygusal zekâ", "ex": "EI includes empathy and self-awareness", "b": null, "s": 1, "g": "s8"}, {"en": "empathy / self-esteem", "pos": "", "tr": "empati / özgüven", "ex": "low self-esteem", "b": null, "s": 1, "g": "s8"}, {"en": "bullying / cyberbullying", "pos": "", "tr": "zorbalık / siber zorbalık", "ex": "victims of bullying", "b": null, "s": 1, "g": "s8"}, {"en": "attention span", "pos": "", "tr": "dikkat süresi", "ex": "reduced attention spans", "b": null, "s": 1, "g": "s8"}, {"en": "sleep disturbance", "pos": "", "tr": "uyku bozukluğu", "ex": "sleep disturbances", "b": null, "s": 1, "g": "s8"}, {"en": "chronic", "pos": "adj", "tr": "kronik, uzun süreli", "ex": "chronic pain", "b": null, "s": 1, "g": "s8"}, {"en": "treatment / therapy", "pos": "", "tr": "tedavi / terapi", "ex": "behavioral therapy", "b": null, "s": 1, "g": "s8"}, {"en": "symptom / diagnose", "pos": "", "tr": "belirti / teşhis koymak", "ex": "early symptoms", "b": null, "s": 0, "g": "s8"}, {"en": "cardiovascular", "pos": "adj", "tr": "kalp-damar ile ilgili", "ex": "cardiovascular health", "b": null, "s": 1, "g": "s8"}, {"en": "cognitive", "pos": "adj", "tr": "bilişsel", "ex": "cognitive development", "b": null, "s": 1, "g": "s8"}, {"en": "prefrontal cortex", "pos": "", "tr": "ön beyin korteksi", "ex": "matures last in the brain", "b": null, "s": 1, "g": "s8"}, {"en": "mature", "pos": "v/adj", "tr": "olgunlaşmak / olgun", "ex": "The brain matures slowly.", "b": "The brain _____ slowly.", "s": 1, "g": "s8"}, {"en": "phobia", "pos": "n", "tr": "fobi", "ex": "treating phobias", "b": null, "s": 1, "g": "s8"}, {"en": "oath / patient / physician", "pos": "", "tr": "yemin / hasta / hekim", "ex": "Hippocratic Oath", "b": null, "s": 1, "g": "s8"}, {"en": "harm / welfare", "pos": "", "tr": "zarar / refah", "ex": "avoid harm; patient welfare", "b": null, "s": 1, "g": "s8"}, {"en": "balanced diet", "pos": "", "tr": "dengeli beslenme", "ex": "a balanced diet", "b": null, "s": 1, "g": "s8"}, {"en": "scholarship / full-ride", "pos": "", "tr": "burs / tam burs", "ex": "full-ride scholarship", "b": null, "s": 1, "g": "s9"}, {"en": "tuition fee / enrol", "pos": "", "tr": "öğrenim ücreti / kayıt olmak", "ex": "enrol in a course", "b": null, "s": 0, "g": "s9"}, {"en": "prospective student", "pos": "", "tr": "aday öğrenci", "ex": "prospective students", "b": null, "s": 1, "g": "s9"}, {"en": "qualification / degree", "pos": "", "tr": "yeterlilik, diploma", "ex": "relevant qualifications", "b": null, "s": 1, "g": "s9"}, {"en": "curriculum / syllabus", "pos": "", "tr": "müfredat / ders programı", "ex": "the national curriculum", "b": null, "s": 0, "g": "s9"}, {"en": "achievement gap", "pos": "", "tr": "başarı farkı", "ex": "close achievement gaps", "b": null, "s": 1, "g": "s9"}, {"en": "foundation", "pos": "n", "tr": "temel", "ex": "lay the foundation", "b": null, "s": 1, "g": "s9"}, {"en": "early childhood education", "pos": "", "tr": "erken çocukluk eğitimi", "ex": "early education programs", "b": null, "s": 1, "g": "s9"}, {"en": "career / occupation", "pos": "", "tr": "kariyer / meslek", "ex": "advance in a chosen career", "b": null, "s": 1, "g": "s9"}, {"en": "employee / employer", "pos": "", "tr": "çalışan / işveren", "ex": "employee satisfaction", "b": null, "s": 1, "g": "s9"}, {"en": "productivity", "pos": "n", "tr": "verimlilik", "ex": "improve productivity", "b": null, "s": 1, "g": "s9"}, {"en": "work-life balance", "pos": "", "tr": "iş-yaşam dengesi", "ex": "flexible working hours", "b": null, "s": 1, "g": "s9"}, {"en": "competition / compete", "pos": "", "tr": "rekabet / rekabet etmek", "ex": "intense competition for a position", "b": null, "s": 1, "g": "s9"}, {"en": "earning power", "pos": "", "tr": "kazanç gücü", "ex": "improve earning power", "b": null, "s": 1, "g": "s9"}, {"en": "investment / invest in", "pos": "", "tr": "yatırım / yatırım yapmak", "ex": "invest in yourself", "b": null, "s": 1, "g": "s9"}, {"en": "consumption", "pos": "n", "tr": "tüketim", "ex": "a means of consumption", "b": null, "s": 1, "g": "s9"}, {"en": "salary / benefits / perks", "pos": "", "tr": "maaş / yan haklar / ek olanaklar", "ex": "fancy benefits", "b": null, "s": 1, "g": "s9"}, {"en": "deadline / application", "pos": "", "tr": "son tarih / başvuru", "ex": "submit early", "b": null, "s": 1, "g": "s9"}, {"en": "accommodation", "pos": "n", "tr": "konaklama", "ex": "find accommodation early", "b": null, "s": 1, "g": "s9"}, {"en": "language skills / proficiency", "pos": "", "tr": "dil becerileri / yeterlilik", "ex": "improve language skills", "b": null, "s": 1, "g": "s9"}, {"en": "civilization", "pos": "n", "tr": "uygarlık", "ex": "the earliest civilizations", "b": null, "s": 1, "g": "s10"}, {"en": "empire / colonial", "pos": "", "tr": "imparatorluk / sömürgeci", "ex": "colonial empires", "b": null, "s": 1, "g": "s10"}, {"en": "monarch / burial", "pos": "", "tr": "hükümdar / gömü", "ex": "elaborate burials", "b": null, "s": 1, "g": "s10"}, {"en": "heritage", "pos": "n", "tr": "miras", "ex": "cultural heritage", "b": null, "s": 1, "g": "s10"}, {"en": "inundation / floodwater", "pos": "", "tr": "taşkın / sel suyu", "ex": "the annual inundation of the Nile", "b": null, "s": 1, "g": "s10"}, {"en": "agricultural productivity", "pos": "", "tr": "tarımsal verimlilik", "ex": "high agricultural productivity", "b": null, "s": 1, "g": "s10"}, {"en": "trade / craft / writing", "pos": "", "tr": "ticaret / zanaat / yazı", "ex": "specialized crafts", "b": null, "s": 1, "g": "s10"}, {"en": "movement", "pos": "n", "tr": "akım, hareket", "ex": "the Art Nouveau movement", "b": null, "s": 1, "g": "s10"}, {"en": "decorative / ornamental", "pos": "", "tr": "süsleyici", "ex": "decorative patterns", "b": null, "s": 0, "g": "s10"}, {"en": "exhibition / fair", "pos": "", "tr": "sergi / fuar", "ex": "the World's Fair", "b": null, "s": 1, "g": "s10"}, {"en": "architecture / architect", "pos": "", "tr": "mimari / mimar", "ex": "modern architecture", "b": null, "s": 0, "g": "s10"}, {"en": "innovation", "pos": "n", "tr": "yenilik", "ex": "technical innovation", "b": null, "s": 0, "g": "s10"}, {"en": "symbol / embody", "pos": "", "tr": "simge / somutlaştırmak", "ex": "The tower embodies progress.", "b": "The tower _____ progress.", "s": 0, "g": "s10"}, {"en": "cuisine / ingredient", "pos": "", "tr": "mutfak / malzeme", "ex": "French cuisine", "b": null, "s": 1, "g": "s10"}, {"en": "technique / skill", "pos": "", "tr": "teknik / beceri", "ex": "culinary techniques", "b": null, "s": 1, "g": "s10"}, {"en": "generation", "pos": "n", "tr": "nesil", "ex": "passed down through generations", "b": null, "s": 1, "g": "s10"}, {"en": "tradition / custom", "pos": "", "tr": "gelenek / örf", "ex": "traditional customs", "b": null, "s": 0, "g": "s10"}, {"en": "superstition", "pos": "n", "tr": "batıl inanç", "ex": "a common superstition", "b": null, "s": 1, "g": "s10"}, {"en": "mimic", "pos": "v", "tr": "taklit etmek", "ex": "designs that mimic a sponge", "b": null, "s": 1, "g": "g1"}, {"en": "mitigate", "pos": "v", "tr": "hafifletmek, azaltmak", "ex": "mitigate flooding / risks", "b": null, "s": 1, "g": "g1"}, {"en": "resilience", "pos": "n", "tr": "dayanıklılık, toparlanma gücü", "ex": "enhance urban resilience", "b": null, "s": 1, "g": "g1"}, {"en": "permeable", "pos": "adj", "tr": "geçirgen", "ex": "permeable pavements", "b": null, "s": 1, "g": "g1"}, {"en": "flash flood", "pos": "n", "tr": "ani sel", "ex": "Heavy rain caused flash floods.", "b": "Heavy rain caused _____s.", "s": 1, "g": "g1"}, {"en": "overwhelmed", "pos": "adj", "tr": "bunalmış, yetersiz kalan", "ex": "overwhelmed drainage systems", "b": null, "s": 1, "g": "g1"}, {"en": "dwindling", "pos": "adj", "tr": "azalan, tükenen", "ex": "dwindling freshwater sources", "b": null, "s": 1, "g": "g1"}, {"en": "strain", "pos": "n", "tr": "baskı, yük", "ex": "lessen the strain on facilities", "b": null, "s": 1, "g": "g1"}, {"en": "likelihood", "pos": "n", "tr": "olasılık", "ex": "decrease the likelihood of shortages", "b": null, "s": 1, "g": "g1"}, {"en": "contaminant / pollutant", "pos": "n", "tr": "kirletici madde", "ex": "trap pollutants before rivers", "b": null, "s": 1, "g": "g1"}, {"en": "filtration", "pos": "n", "tr": "süzme, filtreleme", "ex": "filtration systems", "b": null, "s": 1, "g": "g1"}, {"en": "retention pond", "pos": "n", "tr": "su tutma havuzu", "ex": "retention ponds absorb rainwater", "b": null, "s": 1, "g": "g1"}, {"en": "in the long run", "pos": "", "tr": "uzun vadede", "ex": "cost savings in the long run", "b": null, "s": 1, "g": "g1"}, {"en": "rationale", "pos": "n", "tr": "gerekçe, mantık", "ex": "the design rationale", "b": null, "s": 1, "g": "g1"}, {"en": "replicate", "pos": "v", "tr": "taklit etmek, kopyalamak", "ex": "replicate natural ecosystems", "b": null, "s": 1, "g": "g1"}, {"en": "biodiversity", "pos": "n", "tr": "biyolojik çeşitlilik", "ex": "support urban biodiversity", "b": null, "s": 1, "g": "g1"}, {"en": "draw inspiration from", "pos": "", "tr": "ilham almak", "ex": "draws inspiration from wetlands", "b": null, "s": 1, "g": "g1"}, {"en": "navigate", "pos": "v", "tr": "yön bulmak, seyrüsefer yapmak", "ex": "navigate roads without drivers", "b": null, "s": 1, "g": "g2"}, {"en": "obstacle", "pos": "n", "tr": "engel", "ex": "detect obstacles", "b": null, "s": 1, "g": "g2"}, {"en": "pedestrian", "pos": "n", "tr": "yaya", "ex": "a pedestrian crossing the street", "b": null, "s": 1, "g": "g2"}, {"en": "fatal", "pos": "adj", "tr": "ölümcül", "ex": "a fatal accident", "b": null, "s": 1, "g": "g2"}, {"en": "interfere with", "pos": "", "tr": "engel olmak, karışmak", "ex": "Fog can interfere with sensors.", "b": "Fog can _____ sensors.", "s": 1, "g": "g2"}, {"en": "remotely", "pos": "adv", "tr": "uzaktan", "ex": "hack a car remotely", "b": null, "s": 1, "g": "g2"}, {"en": "demonstrate", "pos": "v", "tr": "göstermek, kanıtlamak", "ex": "The experiment demonstrated the risk.", "b": "The experiment _____ the risk.", "s": 1, "g": "g2"}, {"en": "steering / brakes / acceleration", "pos": "", "tr": "direksiyon / fren / hızlanma", "ex": "take control of the steering", "b": null, "s": 1, "g": "g2"}, {"en": "vulnerability", "pos": "n", "tr": "zafiyet, açık", "ex": "Such vulnerabilities raise concerns.", "b": "Such _____ raise concerns.", "s": 1, "g": "g2"}, {"en": "prioritize", "pos": "v", "tr": "öncelik vermek", "ex": "prioritize the driver's safety", "b": null, "s": 1, "g": "g2"}, {"en": "accountable / responsible", "pos": "", "tr": "hesap vermesi gereken", "ex": "who should be held accountable", "b": null, "s": 1, "g": "g2"}, {"en": "blame", "pos": "n/v", "tr": "suçlamak / suç", "ex": "Should blame fall on the owner?", "b": null, "s": 1, "g": "g2"}, {"en": "guideline", "pos": "s) (n", "tr": "yönerge, kılavuz", "ex": "clear ethical guidelines", "b": null, "s": 1, "g": "g2"}, {"en": "inequality", "pos": "n", "tr": "eşitsizlik", "ex": "economic inequality", "b": null, "s": 1, "g": "g2"}, {"en": "incident", "pos": "n", "tr": "olay", "ex": "a well-known incident", "b": null, "s": 1, "g": "g2"}, {"en": "detect", "pos": "v", "tr": "fark etmek, algılamak", "ex": "fail to detect a pedestrian", "b": null, "s": 1, "g": "g2"}, {"en": "unpredictably", "pos": "adv", "tr": "tahmin edilemez biçimde", "ex": "behave unpredictably", "b": null, "s": 1, "g": "g2"}, {"en": "within reach", "pos": "of", "tr": "erişilebilir, ulaşılabilir", "ex": "within everyone's reach", "b": null, "s": 1, "g": "g2"}, {"en": "human error", "pos": "", "tr": "insan hatası", "ex": "most crashes are caused by human error", "b": null, "s": 1, "g": "g2"}, {"en": "hacking / cyberattack", "pos": "", "tr": "hackleme / siber saldırı", "ex": "remote cyberattacks", "b": null, "s": 1, "g": "g2"}, {"en": "additive manufacturing", "pos": "", "tr": "eklemeli üretim (3D baskı)", "ex": "also known as 3D printing", "b": null, "s": 1, "g": "g3"}, {"en": "mold", "pos": "v", "tr": "kalıba dökmek", "ex": "cutting or molding materials", "b": null, "s": 1, "g": "g3"}, {"en": "mass production", "pos": "", "tr": "seri üretim", "ex": "commit to mass production", "b": null, "s": 1, "g": "g3"}, {"en": "rapid prototyping", "pos": "", "tr": "hızlı prototipleme", "ex": "used for rapid prototyping", "b": null, "s": 1, "g": "g3"}, {"en": "lightweight / durable", "pos": "adj", "tr": "hafif / dayanıklı", "ex": "lightweight and durable parts", "b": null, "s": 1, "g": "g3"}, {"en": "intricate", "pos": "adj", "tr": "girift, ayrıntılı", "ex": "intricate designs", "b": null, "s": 1, "g": "g3"}, {"en": "implant / prosthetic", "pos": "n", "tr": "implant / protez", "ex": "custom implants and prosthetics", "b": null, "s": 1, "g": "g3"}, {"en": "tissue", "pos": "n", "tr": "doku", "ex": "print tissue", "b": null, "s": 1, "g": "g3"}, {"en": "tailored to", "pos": "", "tr": "-e göre özel uyarlanmış", "ex": "tailored to an individual's anatomy", "b": null, "s": 1, "g": "g3"}, {"en": "scalability", "pos": "n", "tr": "ölçeklenebilirlik", "ex": "speed and scalability", "b": null, "s": 1, "g": "g3"}, {"en": "intellectual property rights", "pos": "", "tr": "fikri mülkiyet hakları", "ex": "concerns about intellectual property", "b": null, "s": 1, "g": "g3"}, {"en": "counterfeiting", "pos": "n", "tr": "sahtecilik", "ex": "the potential for counterfeiting", "b": null, "s": 1, "g": "g3"}, {"en": "revolutionize", "pos": "v", "tr": "devrim yaratmak", "ex": "3D printing revolutionizes engineering", "b": null, "s": 1, "g": "g3"}, {"en": "adoption", "pos": "n", "tr": "benimseme, yaygınlaşma", "ex": "broader adoption", "b": null, "s": 1, "g": "g3"}, {"en": "erode", "pos": "v", "tr": "aşındırmak, zayıflatmak", "ex": "erode long-term goals", "b": null, "s": 1, "g": "g3"}, {"en": "bulky", "pos": "adj", "tr": "hantal, büyük hacimli", "ex": "bulky and fragile parts", "b": null, "s": 1, "g": "g3"}, {"en": "duplicate", "pos": "v", "tr": "kopyalamak, tekrarlamak", "ex": "duplicate conventional techniques", "b": null, "s": 1, "g": "g3"}, {"en": "drastically", "pos": "adv", "tr": "büyük ölçüde, keskin biçimde", "ex": "drastically reduce construction time", "b": null, "s": 1, "g": "g3"}, {"en": "minimize", "pos": "v", "tr": "en aza indirmek", "ex": "minimize waste", "b": null, "s": 1, "g": "g3"}, {"en": "blueprint", "pos": "n", "tr": "plan, çizim", "ex": "digital blueprints", "b": null, "s": 1, "g": "g3"}, {"en": "appliance", "pos": "n", "tr": "ev aleti", "ex": "control appliances remotely", "b": null, "s": 1, "g": "g4"}, {"en": "interconnected", "pos": "adj", "tr": "birbirine bağlı", "ex": "interconnected devices", "b": null, "s": 1, "g": "g4"}, {"en": "thermostat", "pos": "n", "tr": "termostat", "ex": "set the thermostat", "b": null, "s": 1, "g": "g4"}, {"en": "notification", "pos": "n", "tr": "bildirim", "ex": "get notifications and updates", "b": null, "s": 1, "g": "g4"}, {"en": "botnet", "pos": "n", "tr": "botnet (ele geçirilmiş cihaz ağı)", "ex": "the Mirai botnet", "b": null, "s": 1, "g": "g4"}, {"en": "infiltrate", "pos": "v", "tr": "sızmak", "ex": "infiltrated devices", "b": null, "s": 1, "g": "g4"}, {"en": "encryption", "pos": "n", "tr": "şifreleme", "ex": "use encryption", "b": null, "s": 1, "g": "g4"}, {"en": "plague", "pos": "v", "tr": "başının belası olmak", "ex": "Bugs plague users.", "b": null, "s": 1, "g": "g4"}, {"en": "adept", "pos": "adj", "tr": "becerikli, usta", "ex": "adept hackers", "b": null, "s": 1, "g": "g4"}, {"en": "comprise", "pos": "v", "tr": "içermek, oluşturmak", "ex": "comprise remote control of lighting", "b": null, "s": 1, "g": "g4"}, {"en": "pricey", "pos": "adj", "tr": "pahalı (günlük dil)", "ex": "pricey enough to maintain", "b": null, "s": 1, "g": "g4"}, {"en": "bear / pose", "pos": "v", "tr": "taşımak / yaratmak", "ex": "bear disadvantages; pose risks", "b": null, "s": 1, "g": "g4"}, {"en": "pros and cons", "pos": "", "tr": "artılar ve eksiler", "ex": "Pros and Cons of Smart Systems", "b": null, "s": 1, "g": "g4"}, {"en": "cost savings", "pos": "", "tr": "maliyet tasarrufu", "ex": "benefit from significant cost savings", "b": null, "s": 1, "g": "g4"}, {"en": "measures", "pos": "n", "tr": "önlemler", "ex": "measures to mitigate the risks", "b": null, "s": 1, "g": "g4"}, {"en": "host", "pos": "v", "tr": "ev sahipliği yapmak", "ex": "France hosted the World's Fair.", "b": "France _____ the World's Fair.", "s": 1, "g": "g5"}, {"en": "surpass", "pos": "v", "tr": "aşmak, geçmek", "ex": "nothing could surpass it", "b": null, "s": 1, "g": "g5"}, {"en": "rival", "pos": "v/n", "tr": "rakip olmak / rakip", "ex": "a design to rival the Eiffel Tower", "b": null, "s": 1, "g": "g5"}, {"en": "glamorous / magnificent", "pos": "", "tr": "gösterişli / muhteşem", "ex": "a magnificent tower", "b": null, "s": 1, "g": "g5"}, {"en": "breathtaking", "pos": "adj", "tr": "nefes kesici", "ex": "a breathtaking view", "b": null, "s": 1, "g": "g5"}, {"en": "centerpiece", "pos": "n", "tr": "ana parça, merkez eser", "ex": "the centerpiece of the fair", "b": null, "s": 1, "g": "g5"}, {"en": "proposal", "pos": "n", "tr": "öneri, teklif", "ex": "received dozens of proposals", "b": null, "s": 1, "g": "g5"}, {"en": "rough draft", "pos": "n", "tr": "kaba taslak", "ex": "a rough draft of plans", "b": null, "s": 1, "g": "g5"}, {"en": "outrageous", "pos": "adj", "tr": "akıl almaz, aşırı", "ex": "an outrageous idea", "b": null, "s": 1, "g": "g5"}, {"en": "gigantic", "pos": "adj", "tr": "dev gibi", "ex": "a gigantic wheel", "b": null, "s": 1, "g": "g5"}, {"en": "reject", "pos": "v", "tr": "reddetmek", "ex": "Burnham rejected the project.", "b": "Burnham _____ the project.", "s": 1, "g": "g5"}, {"en": "distort", "pos": "v", "tr": "eğip bükmek, bozmak", "ex": "weight would distort the beams", "b": null, "s": 1, "g": "g5"}, {"en": "collapse", "pos": "v", "tr": "çökmek", "ex": "eventually collapse", "b": null, "s": 1, "g": "g5"}, {"en": "irregularly", "pos": "adv", "tr": "düzensiz biçimde", "ex": "turn irregularly", "b": null, "s": 1, "g": "g5"}, {"en": "sound", "pos": "adj", "tr": "sağlam, mantıklı", "ex": "his design was sound", "b": null, "s": 1, "g": "g5"}, {"en": "approval", "pos": "n", "tr": "onay", "ex": "obtain approval", "b": null, "s": 1, "g": "g5"}, {"en": "inauguration", "pos": "n", "tr": "açılış, resmi başlangıç", "ex": "by the inauguration in May", "b": null, "s": 1, "g": "g5"}, {"en": "come up with", "pos": "", "tr": "bulmak, üretmek (fikir)", "ex": "come up with something magnificent", "b": null, "s": 1, "g": "g5"}, {"en": "compelling", "pos": "adj", "tr": "ilgi çekici, ikna edici", "ex": "a compelling style", "b": null, "s": 1, "g": "g6"}, {"en": "energetic", "pos": "adj", "tr": "enerjik", "ex": "an energetic style", "b": null, "s": 1, "g": "g6"}, {"en": "organic", "pos": "adj", "tr": "organik, doğal", "ex": "organic subjects", "b": null, "s": 1, "g": "g6"}, {"en": "abstract", "pos": "adj/v", "tr": "soyut / soyutlamak", "ex": "abstracted into motifs", "b": null, "s": 1, "g": "g6"}, {"en": "motif", "pos": "n", "tr": "motif, desen", "ex": "flowing motifs", "b": null, "s": 1, "g": "g6"}, {"en": "fluidity", "pos": "n", "tr": "akıcılık", "ex": "the fluidity of line", "b": null, "s": 1, "g": "g6"}, {"en": "asymmetrical", "pos": "adj", "tr": "asimetrik", "ex": "asymmetrical compositions", "b": null, "s": 1, "g": "g6"}, {"en": "synthesis", "pos": "n", "tr": "sentez", "ex": "a synthesis of structure and decoration", "b": null, "s": 1, "g": "g6"}, {"en": "span", "pos": "v", "tr": "kapsamak, uzanmak", "ex": "spanned from 1890s to WWI", "b": null, "s": 1, "g": "g6"}, {"en": "embrace", "pos": "v", "tr": "benimsemek, kucaklamak", "ex": "embraced the Industrial Revolution", "b": null, "s": 1, "g": "g6"}, {"en": "retaliate against", "pos": "", "tr": "karşılık vermek, karşı çıkmak", "ex": "retaliated against industrialization", "b": null, "s": 1, "g": "g6"}, {"en": "craftsmanship", "pos": "n", "tr": "el sanatı ustalığı", "ex": "celebrating craftsmanship", "b": null, "s": 1, "g": "g6"}, {"en": "incorporate", "pos": "v", "tr": "içine katmak", "ex": "incorporating automation", "b": null, "s": 1, "g": "g6"}, {"en": "hierarchy", "pos": "n", "tr": "hiyerarşi, sıralama", "ex": "tear down hierarchies", "b": null, "s": 1, "g": "g6"}, {"en": "mundane", "pos": "adj", "tr": "sıradan, gündelik", "ex": "engaged with the mundane", "b": null, "s": 1, "g": "g6"}, {"en": "dominate", "pos": "v", "tr": "hâkim olmak", "ex": "previously dominated by neoclassicism", "b": null, "s": 1, "g": "g6"}, {"en": "enrich", "pos": "v", "tr": "zenginleştirmek", "ex": "enrich the lives of the public", "b": null, "s": 1, "g": "g6"}, {"en": "domestic", "pos": "adj", "tr": "ev ile ilgili; yerli", "ex": "domestic objects", "b": null, "s": 1, "g": "g6"}, {"en": "prevalent", "pos": "adj", "tr": "yaygın", "ex": "prevalent in public places", "b": null, "s": 1, "g": "g6"}, {"en": "inclusive", "pos": "adj", "tr": "kapsayıcı", "ex": "an inclusive art form", "b": null, "s": 1, "g": "g6"}, {"en": "surface", "pos": "v", "tr": "ortaya çıkmak", "ex": "Art Nouveau surfaced in the 1890s.", "b": "Art Nouveau _____ in the 1890s.", "s": 1, "g": "g6"}, {"en": "in the wake of", "pos": "", "tr": "-in ardından", "ex": "in the wake of the Industrial Revolution", "b": null, "s": 1, "g": "g6"}, {"en": "exhaustive", "pos": "adj", "tr": "kapsamlı, eksiksiz", "ex": "by no means exhaustive", "b": null, "s": 1, "g": "g6"}, {"en": "infuse", "pos": "v", "tr": "aşılamak, katmak", "ex": "infuse everyday life with a new aesthetic", "b": null, "s": 1, "g": "g6"}, {"en": "dismiss", "pos": "v", "tr": "önemsemeyip reddetmek", "ex": "dismissed decoration", "b": null, "s": 1, "g": "g6"}, {"en": "aesthetic", "pos": "adj/n", "tr": "estetik", "ex": "a new aesthetic", "b": null, "s": 1, "g": "g6"}, {"en": "exploitation", "pos": "n", "tr": "sömürü", "ex": "exploitation of nature", "b": null, "s": 1, "g": "g6"}, {"en": "differentiate", "pos": "v", "tr": "ayırt etmek, farklılaştırmak", "ex": "what differentiated it from earlier movements", "b": null, "s": 1, "g": "g6"}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TIME=15000;
+let cfg={m:'local',r:15,k:{a:1,b:1,c:1},star:0};
+function toggleGroup(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)fn(b)})}
+toggleGroup('modes',b=>{[...$('modes').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');cfg.m=b.dataset.m;$('onl').classList.toggle('hide',cfg.m!=='online');$('go').classList.toggle('hide',cfg.m==='online');$('n2').parentElement.querySelector('label[for=n2]').style.opacity=cfg.m==='online'?.4:1});
+toggleGroup('rounds',b=>{[...$('rounds').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');cfg.r=+b.dataset.r});
+toggleGroup('kinds',b=>{const k=b.dataset.k;if(b.classList.contains('on')&&Object.values(cfg.k).filter(Boolean).length===1)return;b.classList.toggle('on');cfg.k[k]=b.classList.contains('on')?1:0});
+$('star').onclick=()=>{cfg.star=cfg.star?0:1;$('star').classList.toggle('on',!!cfg.star);$('star').textContent=cfg.star?'Açık':'Kapalı'};
+function show(id){['menu','game','lobby','end'].forEach(x=>$(x).classList.toggle('hide',x!==id))}
+
+/* ---- soru üretimi ---- */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function randSeed(){try{return crypto.getRandomValues(new Uint32Array(1))[0]}catch(e){return Math.floor(Math.random()*4294967296)}}
+function hist(){try{return JSON.parse(localStorage.getItem('kd_seen')||'[]')}catch(e){return[]}}
+function saveHist(l){try{localStorage.setItem('kd_seen',JSON.stringify(l.slice(-250)))}catch(e){}}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeQs(n,seed,opt,perPlayer){
+  const r=rng(seed);
+  let pool=W.filter(w=>!opt.star||w.s);
+  if(pool.length<n+8)pool=W;
+  const kinds=Object.keys(opt.k).filter(k=>opt.k[k]);
+  const sh=shuffle(pool,r),seen=new Set(hist());const order=sh.filter(w=>!seen.has(w.en)).concat(sh.filter(w=>seen.has(w.en)));const used=new Set();const qs=[];
+  const take=k=>{const w=order.find(x=>!used.has(x.en)&&(k!=='c'||x.b));if(w)used.add(w.en);return w};
+  for(let i=0;i<n;i++){
+    const j=perPlayer?Math.floor(i/2):i;
+    let k=kinds[j%kinds.length],w=take(k);
+    if(!w){const alt=kinds.filter(x=>x!=='c');k=alt.length?alt[j%alt.length]:'a';w=take(k)}
+    if(!w)break;
+    const same=W.filter(x=>x!==w&&x.pos===w.pos&&x.en!==w.en);
+    const rest=W.filter(x=>x!==w&&x.en!==w.en);
+    const ds=shuffle(same.length>=8?same:rest,r).slice(0,3);
+    const opts=shuffle([w,...ds],r);
+    const f=k==='a'?x=>x.tr:x=>x.en;
+    const q={k,w:w.en,tr:w.tr,ex:w.ex,pos:w.pos,opts:opts.map(f),a:opts.indexOf(w)};
+    if(k==='a'){q.p=w.en;q.s=w.pos?'('+w.pos+') anlamı hangisi?':'anlamı hangisi?'}
+    else if(k==='b'){q.p=w.tr;q.s='İngilizcesi hangisi?'}
+    else{q.p=w.b;q.s='Boşluğa hangi kelime gelir?'}
+    qs.push(q);
+  }
+  saveHist(hist().concat(qs.map(q=>q.w)));
+  return qs;
+}
+
+/* ---- ortak soru çizimi ---- */
+let tick=null,tStart=0,tLen=TIME;
+function runTimer(onEnd){clearInterval(tick);tStart=Date.now();$('tb').style.width='100%';tick=setInterval(()=>{const l=Math.max(0,tLen-(Date.now()-tStart));$('tb').style.width=(l/tLen*100)+'%';if(l<=0){clearInterval(tick);onEnd&&onEnd()}},100)}
+function stopTimer(){clearInterval(tick)}
+function remaining(){return Math.max(0,tLen-(Date.now()-tStart))}
+function drawQ(q,pick,state){
+  $('qp').innerHTML=esc(q.p);$('qs').textContent=q.s;
+  const box=$('opts');box.innerHTML='';
+  q.opts.forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=String.fromCharCode(65+i)+'. '+t;b.dataset.i=i;
+    if(state)b.disabled=true;else b.onclick=()=>pick(i);box.appendChild(b)});
+}
+function markOpts(a,picked){[...$('opts').children].forEach((b,i)=>{b.disabled=true;if(i===a)b.classList.add('ok');else if(i===picked)b.classList.add('no')})}
+function scoreboard(el,names,scores,active,extra){
+  el.innerHTML=names.map((n,i)=>`<div class="pl ${active===i?'a'+(i+1):''}"><b>${esc(n)}</b><span>${scores[i]}</span>${extra&&extra[i]?`<small>${extra[i]}</small>`:''}</div>`).join('');
+}
+
+/* ---- AYNI CİHAZ ---- */
+let L=null;
+$('go').onclick=()=>{
+  const names=[$('n1').value.trim()||'Oyuncu 1',$('n2').value.trim()||'Oyuncu 2'];
+  const qs=makeQs(cfg.r*2,randSeed(),cfg,true);
+  L={names,qs,i:0,sc:[0,0],st:[0,0],miss:[[],[]],locked:false};
+  show('game');lq();
+};
+function lq(){
+  const q=L.qs[L.i],p=L.i%2;
+  scoreboard($('sb'),L.names,L.sc,p,L.st.map(s=>s>=2?'🔥'+s:''));
+  $('turn').textContent=`Sıra: ${L.names[p]} · soru ${Math.floor(L.i/2)+1}/${cfg.r}`;
+  $('fb').classList.add('hide');$('next').classList.add('hide');L.locked=false;
+  drawQ(q,i=>lAnswer(i,false));
+  tLen=TIME;runTimer(()=>lAnswer(-1,true));
+}
+function lAnswer(c,timeout){
+  if(L.locked)return;L.locked=true;
+  const q=L.qs[L.i],p=L.i%2,ok=c===q.a,left=remaining();stopTimer();
+  let gain=0;
+  if(ok){L.st[p]++;gain=10+Math.round(5*left/TIME)+(L.st[p]>=3?3:0);L.sc[p]+=gain}
+  else{L.st[p]=0;L.miss[p].push(q)}
+  markOpts(q.a,c);
+  scoreboard($('sb'),L.names,L.sc,p,L.st.map(s=>s>=2?'🔥'+s:''));
+  const fb=$('fb');fb.classList.remove('hide');
+  fb.innerHTML=(ok?`<b>Doğru! +${gain}</b>`:(timeout?'<b>Süre doldu.</b>':'<b>Yanlış.</b>'))+`<br><b>${esc(q.w)}</b> = ${esc(q.tr)}<br><i>${esc(q.ex)}</i>`;
+  const nx=$('next');nx.classList.remove('hide');nx.textContent=L.i+1>=L.qs.length?'Sonuçları gör':'Devam';nx.focus();
+}
+$('next').onclick=()=>{if(!L)return;L.i++;if(L.i>=L.qs.length)lEnd();else lq()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!$('next').classList.contains('hide')&&!$('game').classList.contains('hide'))$('next').click();
+  if(L&&!L.locked&&!$('game').classList.contains('hide')&&/^[1-4a-dA-D]$/.test(e.key)){const i='1234'.includes(e.key)?+e.key-1:e.key.toLowerCase().charCodeAt(0)-97;if(i<L.qs[L.i].opts.length)lAnswer(i,false)}
+});
+function lEnd(){
+  stopTimer();show('end');
+  const [a,b]=L.sc;
+  $('et').textContent=a===b?'Berabere!':`${L.names[a>b?0:1]} kazandı!`;
+  scoreboard($('esb'),L.names,L.sc,a>b?0:b>a?1:-1);
+  const m=$('miss');m.innerHTML='';
+  L.miss.forEach((list,p)=>{if(!list.length)return;
+    m.insertAdjacentHTML('beforeend',`<p class="note" style="margin-top:14px">${esc(L.names[p])} bu kelimelerde takıldı:</p>`+list.map(q=>`<div class="miss"><b>${esc(q.w)}</b> = ${esc(q.tr)}<br><span class="note">${esc(q.ex)}</span></div>`).join(''))});
+  if(!L.miss[0].length&&!L.miss[1].length)m.innerHTML='<p class="note" style="text-align:center">İkiniz de hiç yanlış yapmadınız.</p>';
+}
+$('again').onclick=()=>{stopTimer();if(O&&O.leave)O.leave();O=null;L=null;show('menu')};
+
+/* ---- ONLINE DÜELLO ---- */
+let O=null;
+const unwrap=x=>(x&&typeof x==='object'&&!Array.isArray(x)&&('data' in x)&&!('i' in x)&&!('name' in x)&&!('c' in x))?x.data:x;
+function mkAdapter(){const hs={},conns=[];
+  const a={on:(t,f)=>{(hs[t]=hs[t]||[]).push(f)},
+   emit:(t,d)=>{conns.forEach(c=>{try{if(c.open)c.send({t,d})}catch(e){}})},
+   _add(c){conns.push(c);c.on('data',m=>{if(m&&m.t)(hs[m.t]||[]).forEach(f=>f(m.d))});c.on('close',()=>{const i=conns.indexOf(c);if(i>=0)conns.splice(i,1)})},
+   leave(){try{conns.forEach(c=>c.close());if(a.peer)a.peer.destroy()}catch(e){}}};
+  return a}
+function openRoom(code,role){
+  if(!window.Peer){alert('Online mod için internet bağlantısı gerekli (PeerJS yüklenemedi).');return Promise.resolve(null)}
+  return new Promise(res=>{
+    const a=mkAdapter();let done=false;
+    const fin=v=>{if(!done){done=true;res(v)}};
+    const p=role==='host'?new Peer('kd-'+code):new Peer();a.peer=p;
+    p.on('error',e=>{
+      if(done)return;
+      if(e.type==='unavailable-id')return fin('taken');
+      alert(e.type==='peer-unavailable'?'Oda bulunamadı. Kodu kontrol et ve rakibin oda kurduğundan emin ol.':'Bağlantı hatası: '+e.type);fin(null)});
+    if(role==='host'){p.on('open',()=>fin(a));p.on('connection',c=>a._add(c))}
+    else p.on('open',()=>{const c=p.connect('kd-'+code,{reliable:true});
+      c.on('open',()=>{a._add(c);fin(a)});
+      setTimeout(()=>{if(!done){alert('Odaya bağlanılamadı. Kod doğru mu, rakibin sayfası açık mı?');fin(null)}},12000)});
+  })}
+function code4(){const a='ABCDEFGHJKLMNPRSTUVYZ';let s='';for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+$('mk').onclick=async()=>{
+  let code,r;for(let t=0;t<6;t++){code=code4();r=await openRoom(code,'host');if(r!=='taken')break}
+  if(!r||r==='taken')return;
+  const name=$('n1').value.trim()||'Oyuncu 1';
+  O={role:'host',code,r,me:0,H:{phase:'lobby',i:0,total:cfg.r*2,names:[name,'…'],scores:[0,0],locked:[0,0],streak:[0,0],winner:-1,qs:[],t0:0}};
+  r.on('hello',d=>{d=unwrap(d);if(!O||O.role!=='host')return;const H=O.H;if(H.phase==='lobby'&&d&&d.name){if(!O.starting){O.starting=1;H.names[1]=String(d.name).slice(0,14);bc();setTimeout(()=>hostStart(),1200)}}else bc()});
+  r.on('answer',d=>{d=unwrap(d);if(d&&typeof d.c==='number')hostAnswer(1,d.i,d.c)});
+  if(r.onPeers)r.onPeers(peers=>{if(!O||O.role!=='host'||!peers)return;const arr=Array.isArray(peers)?peers:Object.values(peers);
+    for(const p of arr){const st=(p&&(p.state||p.presence||p.data))||p;if(st&&st.role==='guest')hostPeer(st)}});
+  show('lobby');$('lc').textContent=code;$('lm').textContent='Arkadaşın "Odaya katıl" deyip bu kodu girsin. Bekleniyor…';
+  O.iv=setInterval(()=>{if(O&&O.H.phase!=='lobby')bc()},2000);
+};
+$('jn').onclick=()=>$('jnbox').classList.toggle('hide');
+$('jgo').onclick=async()=>{
+  const code=$('jc').value.trim().toUpperCase();if(code.length!==4)return;
+  const r=await openRoom(code,'guest');if(!r)return;
+  const name=$('n1').value.trim()||'Oyuncu 2';
+  O={role:'guest',code,r,me:1,V:null,seen:-1,n:0,name};
+  r.on('state',d=>{d=unwrap(d);if(d&&d.phase)guestView(d)});
+  show('lobby');$('lc').textContent=code;$('lm').textContent='Odaya bağlanılıyor…';
+  const hello=()=>{if(O&&O.role==='guest'&&!O.V){gsend({i:-1,c:-1});try{r.emit('hello',{name})}catch(e){}}};
+  hello();O.iv=setInterval(hello,1500);
+  O.to=setTimeout(()=>{if(O&&O.role==='guest'&&!O.V)$('lm').textContent='Rakibe ulaşılamıyor. Kod doğru mu, rakibin sayfası açık mı, ikiniz de Claude hesabına giriş yaptınız mı?'},9000);
+};
+$('lback').onclick=()=>{if(O){clearInterval(O.iv);clearTimeout(O.to);if(O.r&&O.r.leave)try{O.r.leave()}catch(e){}}O=null;show('menu')};
+
+function hostPeer(st){
+  const H=O.H;
+  if(H.phase==='lobby'){if(st.name&&!O.starting){O.starting=1;H.names[1]=String(st.name).slice(0,14);bc();setTimeout(()=>hostStart(),1200)}return}
+  if(typeof st.c==='number'&&st.c>=0&&st.n>(O.lastN||0)){O.lastN=st.n;hostAnswer(1,st.i,st.c)}
+}
+function gsend(o){try{if(O.r.presence)O.r.presence(Object.assign({role:'guest',name:O.name,n:O.n},o))}catch(e){}}
+function pub(){const H=O.H,q=H.qs[H.i];
+  return{phase:H.phase,i:H.i,total:H.total,names:H.names,scores:H.scores,locked:H.locked,winner:H.winner,streak:H.streak,
+    q:q?{p:q.p,s:q.s,opts:q.opts,a:H.phase==='rev'||H.phase==='end'?q.a:undefined,w:H.phase==='rev'?q.w:undefined,tr:H.phase==='rev'?q.tr:undefined,ex:H.phase==='rev'?q.ex:undefined}:null,
+    qid:H.i+':'+H.phase,code:O.code}}
+function bc(){const v=pub();O.r.emit('state',v);hostView(v)}
+function hostStart(){
+  const H=O.H;if(H.phase!=='lobby')return;
+  H.qs=makeQs(H.total,randSeed(),cfg,true);H.total=H.qs.length;hostQ(0);
+}
+function hostQ(i){
+  const H=O.H;H.i=i;H.phase='q';H.locked=[0,0];H.winner=-1;H.t0=Date.now();bc();
+  clearTimeout(O.to);O.to=setTimeout(()=>hostReveal(-1),TIME+400);
+}
+function hostAnswer(who,i,c){
+  const H=O.H;if(!O||H.phase!=='q'||i!==H.i||who!==H.i%2)return;
+  const q=H.qs[H.i];
+  if(c===q.a){
+    const left=Math.max(0,TIME-(Date.now()-H.t0));H.streak[who]++;
+    H.scores[who]+=10+Math.round(5*left/TIME)+(H.streak[who]>=3?3:0);hostReveal(who);
+  }else{H.streak[who]=0;hostReveal(-1)}
+}
+function hostReveal(w){
+  const H=O.H;if(H.phase!=='q')return;clearTimeout(O.to);H.phase='rev';H.winner=w;bc();
+  O.to=setTimeout(()=>{if(H.i+1>=H.total){H.phase='end';bc()}else hostQ(H.i+1)},3200);
+}
+function hostView(v){O.V=v;renderOnline(v)}
+function guestView(v){if(!O||O.role!=='guest')return;const first=!O.V;O.V=v;renderOnline(v)}
+
+let curQ=null;
+function renderOnline(v){
+  const me=O.me;
+  if(v.phase==='lobby'){show('lobby');$('lm').textContent='Rakip bekleniyor…';return}
+  if(v.phase==='end'){stopTimer();show('end');const[a,b]=v.scores;
+    $('et').textContent=a===b?'Berabere!':(v.names[a>b?0:1]+' kazandı!')+(a>b===(me===0)&&a!==b?' 🎉':'');
+    scoreboard($('esb'),v.names,v.scores,a>b?0:b>a?1:-1);$('miss').innerHTML='';return}
+  show('game');
+  scoreboard($('sb'),v.names,v.scores,-1,v.streak.map(s=>s>=2?'🔥'+s:''));
+  const key=v.qid;
+  const newQ=curQ!==v.i+'|'+(O.role==='host'?O.H.t0:v.i);
+  const fb=$('fb'),nx=$('next');nx.classList.add('hide');
+  if(v.phase==='q'){
+    const qkey=v.i+'|q';
+    if(O.qk!==qkey){O.qk=qkey;O.picked=-1;tLen=TIME;runTimer(null);
+      drawQ(v.q,i=>{if(O.picked>=0||O.V.i%2!==me)return;O.picked=i;
+        [...$('opts').children].forEach((b,j)=>{b.disabled=true;if(j===i)b.style.borderColor='var(--acc)'});
+        if(O.role==='host')hostAnswer(0,O.H.i,i);else{O.n++;gsend({i:O.V.i,c:i});try{O.r.emit('answer',{i:O.V.i,c:i})}catch(e){}}},v.i%2!==me);}
+    $('turn').textContent=`Soru ${v.i+1}/${v.total} · `+(v.i%2===me?'Sıra sende':'Sıra: '+v.names[v.i%2]);
+    fb.classList.add('hide');
+  }else if(v.phase==='rev'){
+    O.qk=null;stopTimer();
+    drawQ(v.q,null,true);markOpts(v.q.a,O.picked);
+    const w=v.winner;
+    $('turn').textContent=w<0?(v.i%2===me?'Yanlış ya da süre doldu':v.names[v.i%2]+' bilemedi'):(w===me?'Doğru!':v.names[w]+' bildi');
+    fb.classList.remove('hide');
+    fb.innerHTML=`<b>${esc(v.q.w)}</b> = ${esc(v.q.tr)}<br><i>${esc(v.q.ex)}</i>`;
+  }
+}
+</script>
+</body>
+</html>
